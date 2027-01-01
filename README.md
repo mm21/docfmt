@@ -1,20 +1,25 @@
 # docfmt
 
-Reliable docstring formatter for Python
+<!-- pyprojkit-description-start -->
+Reliable docstring formatter: AST-located, surgically spliced, self-verifying
+<!-- pyprojkit-description-end -->
 
+<!-- pyprojkit-badges-start -->
 [![Python versions](https://img.shields.io/pypi/pyversions/docfmt.svg)](https://pypi.org/project/docfmt)
 [![PyPI](https://img.shields.io/pypi/v/docfmt?color=%2334D058&label=pypi%20package)](https://pypi.org/project/docfmt)
-[![Tests](./badges/tests.svg?dummy=8484744)]()
 [![Coverage](./badges/cov.svg?dummy=8484744)]()
-[![Code style: black](https://img.shields.io/badge/code%20style-black-000000.svg)](https://github.com/psf/black)
+[![Ruff](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/astral-sh/ruff/main/assets/badge/v2.json)](https://github.com/astral-sh/ruff)
+[![Preflight](https://github.com/mm21/docfmt/actions/workflows/pyprojkit-preflight.yml/badge.svg?branch=main)](https://github.com/mm21/docfmt/actions/workflows/pyprojkit-preflight.yml)
+[![Release](https://github.com/mm21/docfmt/actions/workflows/pyprojkit-release.yml/badge.svg)](https://github.com/mm21/docfmt/actions/workflows/pyprojkit-release.yml) <!-- pyprojkit-badges-end -->
 
-- [docfmt](#docfmt)
-  - [Motivation](#motivation)
-  - [Behavior](#behavior)
-    - [MyST directives](#myst-directives)
-    - [Attribute docstrings](#attribute-docstrings)
-  - [Usage](#usage)
-  - [Exit codes](#exit-codes)
+<!-- pyprojkit-toc-start -->
+- [Motivation](#motivation)
+- [Behavior](#behavior)
+  - [MyST directives](#myst-directives)
+  - [Attribute docstrings](#attribute-docstrings)
+- [Usage](#usage)
+- [Exit codes](#exit-codes)
+<!-- pyprojkit-toc-end -->
 
 ## Motivation
 
