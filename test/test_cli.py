@@ -1,6 +1,11 @@
+import runpy
+import sys
+from pathlib import Path
+
 import pytest
 
 from docfmt.cli import main
+from docfmt.errors import InternalError
 
 PYPROJECT = """
 [tool.docfmt]
@@ -210,3 +215,68 @@ def test_unknown_config_key_returns_error(tmp_path, monkeypatch, capsys):
     assert main(["--in-place", str(path)]) == 2
     assert "'reflow'" in capsys.readouterr().err
     assert path.read_text() == UNFORMATTED
+
+
+def test_negative_line_length_is_an_error(project, capsys):
+    path = project / "a.py"
+    path.write_text(UNFORMATTED)
+
+    with pytest.raises(SystemExit) as info:
+        main(["--in-place", "--line-length", "-1", str(path)])
+
+    assert info.value.code == 2
+    assert "invalid line-length: -1" in capsys.readouterr().err
+    assert path.read_text() == UNFORMATTED
+
+
+def test_internal_error_leaves_file_and_continues(project, monkeypatch, capsys):
+    import docfmt.cli as cli
+
+    bad = project / "bad.py"
+    bad.write_text("x = 1\n" + UNFORMATTED)
+    good = project / "good.py"
+    good.write_text(UNFORMATTED)
+
+    original = cli.format_source_checked
+
+    def failing(source, config):
+        if source.startswith("x = 1"):
+            raise InternalError("simulated")
+        return original(source, config)
+
+    monkeypatch.setattr(cli, "format_source_checked", failing)
+
+    assert main(["--in-place", str(bad), str(good)]) == 2
+    assert bad.read_text() == "x = 1\n" + UNFORMATTED
+    assert good.read_text() == FORMATTED
+
+    err = capsys.readouterr().err
+    assert f"Internal error: {bad}: simulated (file left unchanged)" in err
+
+
+def test_write_failure_returns_error(project, monkeypatch, capsys):
+    path = project / "a.py"
+    path.write_text(UNFORMATTED)
+
+    # simulated rather than using permissions, which don't apply to root
+    def failing(self, *args, **kwargs):
+        raise PermissionError("read-only")
+
+    monkeypatch.setattr(Path, "write_text", failing)
+
+    assert main(["--in-place", str(path)]) == 2
+    assert f"Error: {path}: read-only" in capsys.readouterr().err
+    assert path.read_text() == UNFORMATTED
+
+
+def test_run_as_module_exits_with_return_code(project, monkeypatch):
+    path = project / "a.py"
+    path.write_text(UNFORMATTED)
+
+    monkeypatch.setattr(sys, "argv", ["docfmt", "--check", str(path)])
+    # run a fresh copy, as the module is already imported
+    monkeypatch.delitem(sys.modules, "docfmt.cli")
+
+    with pytest.raises(SystemExit) as info:
+        runpy.run_module("docfmt.cli", run_name="__main__")
+    assert info.value.code == 1

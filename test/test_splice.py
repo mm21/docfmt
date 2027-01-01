@@ -52,3 +52,21 @@ def test_line_index_handles_non_ascii_columns():
     index = LineIndex(source)
 
     assert index.offset(2, 0) == len('x = "é"\n')
+
+
+def test_line_index_line_bounds():
+    source = "abc\ndef\nghi"
+    index = LineIndex(source)
+
+    assert source[index.line_start(2) : index.line_end(2)] == "def\n"
+    assert source[index.line_start(3) : index.line_end(3)] == "ghi"
+
+
+def test_line_index_clamps_past_last_line():
+    source = "abc\ndef\n"
+    index = LineIndex(source)
+
+    assert index.offset(3, 0) == len(source)
+    assert index.line_start(3) == len(source)
+    assert index.line_end(3) == len(source)
+    assert index.line(3) == ""

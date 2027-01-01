@@ -1,6 +1,12 @@
 import ast
 
-from docfmt import DocstringKind, LineIndex, discover, parse_string_literal
+from docfmt import (
+    DocstringKind,
+    LineIndex,
+    discover,
+    iter_docstring_nodes,
+    parse_string_literal,
+)
 
 
 def sites(source: str):
@@ -187,3 +193,20 @@ def test_parse_string_literal_handles_escaped_quote():
     literal = parse_string_literal(r'"a\"b"')
     assert literal is not None
     assert literal.body == r"a\"b"
+
+
+def test_parse_string_literal_rejects_multiple_prefix_chars():
+    assert parse_string_literal('ur"text"') is None
+
+
+def test_parse_string_literal_rejects_unterminated_string():
+    assert parse_string_literal('"""text') is None
+
+
+def test_empty_source_has_no_docstrings():
+    assert sites("") == []
+    assert list(iter_docstring_nodes(ast.parse(""))) == []
+
+
+def test_docstring_on_same_line_as_owner_is_skipped():
+    assert sites('def f(): "Summary."\n') == []
