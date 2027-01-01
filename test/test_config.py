@@ -94,3 +94,30 @@ def test_find_config_file_walks_upwards(tmp_path):
     nested = tmp_path / "a" / "b"
     nested.mkdir(parents=True)
     assert find_config_file(nested) == tmp_path / "pyproject.toml"
+
+
+@pytest.mark.parametrize("name", ["setup.cfg", "tox.ini"])
+def test_find_config_file_ignores_other_tools_files(tmp_path, name):
+    # these can't hold docfmt's configuration, so they must not be picked up
+    nested = tmp_path / "nested"
+    nested.mkdir()
+    (nested / name).write_text("")
+    assert find_config_file(nested) is None
+
+    (tmp_path / "pyproject.toml").write_text(PYPROJECT)
+    assert find_config_file(nested) == tmp_path / "pyproject.toml"
+
+
+def test_unsupported_config_file_is_rejected(tmp_path):
+    path = tmp_path / "docfmt.ini"
+    path.write_text("[tool.docfmt]\n")
+
+    with pytest.raises(DocfmtError, match="Unsupported config file"):
+        load_table(path)
+
+
+def test_exclude_is_converted_to_tuple():
+    assert config_from_table({"exclude": ["vendor", "build"]}).exclude == (
+        "vendor",
+        "build",
+    )
