@@ -5,7 +5,7 @@ Exit codes:
 
 - `0`: nothing to do, or changes were written in in-place mode
 - `1`: check mode found files which would change
-- `2`: an error occurred; no file was modified
+- `2`: an error occurred; files with errors were not modified, but others may have been
 """
 
 from __future__ import annotations
@@ -13,7 +13,7 @@ from __future__ import annotations
 import argparse
 import difflib
 import sys
-from codecs import BOM_UTF8
+import tokenize
 from dataclasses import replace
 from importlib.metadata import version
 from pathlib import Path
@@ -58,7 +58,7 @@ def main(argv: list[str] | None = None) -> int:
     for path in paths:
         try:
             source, encoding = _read_source(path)
-        except OSError as exc:
+        except (OSError, ParseError) as exc:
             print(f"Error: {path}: {exc}", file=sys.stderr)
             errored = True
             continue
@@ -111,12 +111,28 @@ def _read_source(path: Path) -> tuple[str, str]:
     """
     Get the text of a file and the encoding with which to write it back.
 
-    Line endings are kept as they are. A byte order mark isn't part of the text, but is
-    restored by the encoding.
+    The encoding is determined as Python does: from a byte order mark or a declaration
+    such as `# coding: latin-1`, else UTF-8. Line endings are kept as they are. A byte
+    order mark isn't part of the text, but is restored by the encoding.
+
+    Raises `ParseError` if the file can't be decoded, or if encoding it again wouldn't
+    restore its exact content.
     """
     data = path.read_bytes()
-    encoding = "utf-8-sig" if data.startswith(BOM_UTF8) else "utf-8"
-    return data.decode(encoding), encoding
+
+    try:
+        # split here rather than by reading lines, which doesn't split at `\r`
+        lines = iter(data.splitlines(keepends=True))
+        encoding, _ = tokenize.detect_encoding(lambda: next(lines))
+        source = data.decode(encoding)
+        reversible = source.encode(encoding) == data
+    except (SyntaxError, LookupError, UnicodeError) as exc:
+        raise ParseError(f"Cannot decode file: {exc}") from exc
+
+    if not reversible:
+        raise ParseError(f"Cannot decode file: {encoding} isn't reversible")
+
+    return source, encoding
 
 
 def _build_parser() -> argparse.ArgumentParser:

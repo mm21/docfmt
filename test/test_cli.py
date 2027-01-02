@@ -360,3 +360,67 @@ def test_byte_order_mark_is_not_in_diff(project, capsys):
     out = capsys.readouterr().out
     assert " def f():\n" in out
     assert "\ufeff" not in out
+
+
+@pytest.mark.parametrize(
+    ("declaration", "encoding"),
+    [
+        ("# -*- coding: latin-1 -*-", "latin-1"),
+        ("#!/usr/bin/env python\n# vim: set fileencoding=cp1252 :", "cp1252"),
+    ],
+)
+@pytest.mark.parametrize("newline", ["\n", "\r\n", "\r"])
+def test_declared_encoding_is_kept(project, declaration, encoding, newline):
+    path = project / "a.py"
+
+    def encode(text):
+        text = f"{declaration}\nx = 'é'; y = 1\n{text}"
+        return text.replace("Summary", "Résumé").replace("\n", newline).encode(encoding)
+
+    path.write_bytes(encode(UNFORMATTED))
+
+    assert main(["--in-place", str(path)]) == 0
+    assert path.read_bytes() == encode(FORMATTED)
+
+
+def test_declaration_outside_first_two_lines_is_ignored(project):
+    path = project / "a.py"
+    source = "x = 'é'\r\r# coding: latin-1\r"
+    path.write_bytes((source + UNFORMATTED.replace("\n", "\r")).encode())
+
+    assert main(["--in-place", str(path)]) == 0
+    assert path.read_bytes() == (source + FORMATTED.replace("\n", "\r")).encode()
+
+
+@pytest.mark.parametrize(
+    "header",
+    [
+        pytest.param(b"# \xe9\n", id="invalid-utf-8"),
+        pytest.param(b"x = 1\ny = 2\n# \xe9\n", id="invalid-utf-8-later"),
+        pytest.param(b"# coding: ascii\n# \xe9\n", id="invalid-for-declared"),
+        pytest.param(b"# coding: nope\n", id="unknown"),
+        pytest.param(b"# coding: rot13\n", id="not-a-text-encoding"),
+        pytest.param(BOM_UTF8 + b"# coding: latin-1\n", id="conflicting-mark"),
+        # "+AGE-" decodes to "a", which encodes to just "a"
+        pytest.param(b"# coding: utf-7\n# +AGE-\n", id="not-reversible"),
+    ],
+)
+@pytest.mark.parametrize("mode", ["--in-place", "--check", "--diff"])
+def test_undecodable_file_is_reported_and_others_continue(
+    project, capsys, header, mode
+):
+    bad = project / "bad.py"
+    bad.write_bytes(header + UNFORMATTED.encode())
+    good = project / "good.py"
+    good.write_text(UNFORMATTED)
+
+    assert main([mode, str(bad), str(good)]) == 2
+    assert bad.read_bytes() == header + UNFORMATTED.encode()
+    assert good.read_text() == (FORMATTED if mode == "--in-place" else UNFORMATTED)
+
+    captured = capsys.readouterr()
+    assert f"Error: {bad}: Cannot decode file: " in captured.err
+    if mode == "--check":
+        assert str(good) in captured.err
+    if mode == "--diff":
+        assert str(good) in captured.out
