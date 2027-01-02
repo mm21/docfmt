@@ -19,20 +19,21 @@ __all__ = [
 
 _ATOM_RE = re.compile(
     r"""
-      (?P<role> : [\w.+-]+ : `[^`]*` (?: \{[^{}]*\} )? )
+      (?P<role> : (?u:[\w.+-]+) : `[^`]*` (?: \{[^{}]*\} )? )
     | (?P<code> (?P<ticks>`+) .*? (?P=ticks) (?: \{[^{}]*\} )? )
     | (?P<link> \[ [^\]]* \] \( [^()\s]* \) )
     | (?P<auto> < [^<>\s]+ > )
     | (?P<word> \S+? (?= ` | \s | $ ) )
     | (?P<other> \S )
     """,
-    re.VERBOSE,
+    # only match ASCII whitespace, as others like non-breaking spaces are content
+    re.VERBOSE | re.ASCII,
 )
 
 
 def tokenize_atoms(text: str) -> list[str]:
     """
-    Split text into unbreakable atoms.
+    Split text into unbreakable atoms, separated by ASCII whitespace.
 
     Adjacent tokens with no whitespace between them are merged, so a construct like
     ``\\`False\\`{l=python}`` — or a code span containing spaces — survives as a single

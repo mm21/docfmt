@@ -380,3 +380,38 @@ def test_docstring_keeps_its_own_line_ending(config):
     source = 'x = 1\r\ndef f():\n    """Summary.\n    """\n'
     expected = 'x = 1\r\ndef f():\n    """\n    Summary.\n    """\n'
     assert format_source_checked(source, config) == expected
+
+
+@pytest.mark.parametrize(
+    "char", ["\xa0", "\x1c", "\x85", "\u2028", "\u202f", "\u3000"], ids=ascii
+)
+def test_non_ascii_whitespace_is_preserved(config, char):
+    # within, at the start and end of, and as the only content of lines
+    source = f'''def f():
+    """
+    {char}Summary of 10{char}km.{char}
+
+    {char}Some{char}prose which{char}
+    continues.
+
+    {char}
+
+    - item{char}
+    """
+'''
+    assert format_source_checked(source, config) == source
+
+    # rewrapped
+    expected = source.replace(f"which{char}\n    continues", f"which{char} continues")
+    profile = replace(config, force_reflow=True)
+    assert format_source_checked(source, profile) == expected
+
+
+def test_add_summary_period_ignores_trailing_non_breaking_space(config):
+    source = '''def f():
+    """
+    Summary.\xa0
+    """
+'''
+    profile = replace(config, add_summary_period=True)
+    assert format_source_checked(source, profile) == source

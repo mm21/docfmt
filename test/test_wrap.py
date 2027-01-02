@@ -1,3 +1,5 @@
+import pytest
+
 from docfmt import tokenize_atoms, wrap_paragraph
 
 
@@ -68,3 +70,11 @@ def test_empty_text():
 
 def test_indent_exceeding_width_puts_each_atom_on_its_own_line():
     assert wrap_paragraph("a b c", width=4, indent_len=8) == ["a", "b", "c"]
+
+
+@pytest.mark.parametrize(
+    "char", ["\xa0", "\x1c", "\x85", "\u2028", "\u202f", "\u3000"], ids=ascii
+)
+def test_only_ascii_whitespace_separates_atoms(char):
+    text = f"10{char}km  `a b`{char}c\td"
+    assert tokenize_atoms(text) == [f"10{char}km", f"`a b`{char}c", "d"]
