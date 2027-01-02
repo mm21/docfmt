@@ -125,3 +125,10 @@ def test_long_line_inside_fence_is_not_wrapped(config):
     """
 '''
     assert format_source(source, config) == source
+
+
+def test_fence_directly_after_prose_starts_a_new_block():
+    lines = ["Some prose:", "```{note}", "Test note", "```"]
+    blocks = parse_blocks(lines)
+    assert [block.kind for block in blocks] == [BlockKind.PROSE, BlockKind.VERBATIM]
+    assert blocks[1].lines == lines[1:]

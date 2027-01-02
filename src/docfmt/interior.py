@@ -153,9 +153,6 @@ def format_literal(
                 )
             )
 
-    while body_lines and not body_lines[-1]:
-        body_lines.pop()
-
     single_line = (
         not body_lines and len(summary_lines) == 1 and not config.summary_on_own_line
     )

@@ -90,3 +90,12 @@ def test_checked_format_detects_non_idempotent_result(config, monkeypatch):
 '''
     with pytest.raises(InternalError, match="idempotent"):
         formatter.format_source_checked(source, config)
+
+
+def test_checked_format_reports_internal_error_on_invalid_result(config, monkeypatch):
+    import docfmt.formatter as formatter
+
+    monkeypatch.setattr(formatter, "format_source", lambda source, config: "def f(\n")
+
+    with pytest.raises(InternalError, match="invalid Python"):
+        formatter.format_source_checked("x = 1\n", config)

@@ -38,7 +38,7 @@ Line length used when neither docfmt nor black configures one.
 
 type BlankLines = Literal["preserve"] | int
 
-_CONFIG_FILES = ("pyproject.toml", "setup.cfg", "tox.ini")
+_CONFIG_FILE = "pyproject.toml"
 
 
 @dataclass(kw_only=True)
@@ -130,15 +130,12 @@ def find_config_file(start: Path) -> Path | None:
     Find the nearest configuration file, walking upwards from `start`.
     """
     for directory in [start, *start.parents]:
-        for name in _CONFIG_FILES:
-            candidate = directory / name
-            if candidate.is_file():
-                if name != "pyproject.toml":
-                    return candidate
-                with candidate.open("rb") as handle:
-                    data = tomllib.load(handle)
-                if "docfmt" in data.get("tool", {}):
-                    return candidate
+        candidate = directory / _CONFIG_FILE
+        if candidate.is_file():
+            with candidate.open("rb") as handle:
+                data = tomllib.load(handle)
+            if "docfmt" in data.get("tool", {}):
+                return candidate
     return None
 
 

@@ -207,3 +207,78 @@ def test_empty_lines_between_attribute_pairs_preserved(config):
     """
 '''
     assert format_source(source, config) == source
+
+
+def test_empty_docstring_is_untouched(config):
+    source = '''def f():
+    """"""
+'''
+    assert format_source(source, config) == source
+
+
+def test_whitespace_only_docstring_is_emptied(config):
+    source = '''def f():
+    """
+
+    """
+'''
+    expected = '''def f():
+    """"""
+'''
+    assert format_source(source, config) == expected
+
+
+def test_docstring_without_summary_starts_on_own_line():
+    source = '''def f():
+    """- one
+    - two"""
+'''
+    expected = '''def f():
+    """
+    - one
+    - two
+    """
+'''
+    assert format_source(source, Config()) == expected
+
+
+def test_surrounding_blank_lines_are_removed(config):
+    source = '''def f():
+    """
+
+    Summary.
+
+    Description.
+
+    """
+'''
+    expected = '''def f():
+    """
+    Summary.
+
+    Description.
+    """
+'''
+    assert format_source(source, config) == expected
+
+
+def test_zero_line_length_preserves_long_lines(config):
+    source = f'''def f():
+    """
+    {"word " * 40}end.
+    """
+'''
+    assert format_source(source, replace(config, line_length=0)) == source
+    assert format_source(source, config) != source
+
+
+def test_indented_code_is_verbatim(config):
+    source = '''def f():
+    """
+    Summary.
+
+        first = 1
+        second = 2
+    """
+'''
+    assert format_source(source, replace(config, force_reflow=True)) == source

@@ -64,3 +64,7 @@ def test_zero_width_disables_wrapping():
 
 def test_empty_text():
     assert wrap_paragraph("", width=10, indent_len=0) == []
+
+
+def test_indent_exceeding_width_puts_each_atom_on_its_own_line():
+    assert wrap_paragraph("a b c", width=4, indent_len=8) == ["a", "b", "c"]
