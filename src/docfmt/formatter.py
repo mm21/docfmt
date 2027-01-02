@@ -8,6 +8,7 @@ pass, and verifies the result against the safety gates before returning it.
 from __future__ import annotations
 
 import ast
+import re
 
 from .config import PRESERVE, BlankLines, Config
 from .discovery import DocstringKind, DocstringSite, discover
@@ -20,6 +21,8 @@ __all__ = [
     "format_source",
     "format_source_checked",
 ]
+
+_NEWLINE_RE = re.compile(r"\r\n|\r|\n")
 
 _AFTER_RULES = {
     DocstringKind.MODULE: "after_module",
@@ -43,14 +46,19 @@ def format_source(source: str, config: Config) -> str:
     index = LineIndex(source)
     sites = discover(tree, source, index)
 
+    source_newline = _find_newline(source) or "\n"
+
     edits: list[Edit] = []
 
     for site in sites:
-        replacement = format_literal(site.literal, site.indent, site.kind, config)
+        newline = _find_newline(site.literal.body) or source_newline
+        replacement = format_literal(
+            site.literal, site.indent, site.kind, config
+        ).replace("\n", newline)
         if replacement != source[site.start : site.end]:
             edits.append(Edit(start=site.start, end=site.end, replacement=replacement))
 
-        edits.extend(_blank_line_edits(site, index, config))
+        edits.extend(_blank_line_edits(site, index, source_newline, config))
 
     if not edits:
         return source
@@ -80,6 +88,14 @@ def format_source_checked(source: str, config: Config) -> str:
         raise InternalError("formatting is not idempotent")
 
     return result
+
+
+def _find_newline(text: str) -> str | None:
+    """
+    Get the first line ending in the text, if any.
+    """
+    match = _NEWLINE_RE.search(text)
+    return match.group() if match else None
 
 
 def _is_blank(line: str) -> bool:
@@ -112,7 +128,11 @@ def _blank_run_before(index: LineIndex, lineno: int) -> tuple[int, int]:
 
 
 def _gap_edit(
-    index: LineIndex, start_lineno: int, existing: int, desired: BlankLines
+    index: LineIndex,
+    newline: str,
+    start_lineno: int,
+    existing: int,
+    desired: BlankLines,
 ) -> Edit | None:
     """
     Build an edit normalizing a blank-line run to `desired` lines.
@@ -124,11 +144,11 @@ def _gap_edit(
 
     start = index.line_start(start_lineno)
     end = index.line_start(start_lineno + existing)
-    return Edit(start=start, end=end, replacement="\n" * desired)
+    return Edit(start=start, end=end, replacement=newline * desired)
 
 
 def _blank_line_edits(
-    site: DocstringSite, index: LineIndex, config: Config
+    site: DocstringSite, index: LineIndex, newline: str, config: Config
 ) -> list[Edit]:
     """
     Build blank-line edits for a site.
@@ -142,13 +162,13 @@ def _blank_line_edits(
         rule: BlankLines = getattr(config.blank_lines, _AFTER_RULES[site.kind])
         start, count = _blank_run_after(index, site.stmt_end_lineno)
         if start + count == site.next_lineno:
-            edit = _gap_edit(index, start, count, rule)
+            edit = _gap_edit(index, newline, start, count, rule)
             if edit is not None:
                 edits.append(edit)
 
     if site.is_own and site.kind is DocstringKind.CLASS:
         start, count = _blank_run_before(index, site.stmt_lineno)
-        edit = _gap_edit(index, start, count, config.blank_lines.before_class)
+        edit = _gap_edit(index, newline, start, count, config.blank_lines.before_class)
         if edit is not None:
             edits.append(edit)
 

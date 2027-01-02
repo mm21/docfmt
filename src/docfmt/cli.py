@@ -56,7 +56,9 @@ def main(argv: list[str] | None = None) -> int:
 
     for path in paths:
         try:
-            source = path.read_text(encoding="utf-8")
+            # keep line endings as they are, here and when writing
+            with path.open(encoding="utf-8", newline="") as handle:
+                source = handle.read()
         except OSError as exc:
             print(f"Error: {path}: {exc}", file=sys.stderr)
             errored = True
@@ -92,7 +94,7 @@ def main(argv: list[str] | None = None) -> int:
 
         if config.in_place:
             try:
-                path.write_text(result, encoding="utf-8")
+                path.write_text(result, encoding="utf-8", newline="")
             except OSError as exc:
                 print(f"Error: {path}: {exc}", file=sys.stderr)
                 errored = True

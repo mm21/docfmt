@@ -348,3 +348,35 @@ def test_form_feed_before_docstring_is_not_repeated(config):
     """
 '''
     assert format_source_checked(source, config) == expected
+
+
+@pytest.mark.parametrize("newline", ["\r\n", "\r"])
+def test_result_is_the_same_for_any_line_ending(config, newline):
+    source = '''class Thing:
+    """Summary of é.
+
+      - one
+      - two
+
+    ```
+    code
+
+    ```
+    """
+
+
+    a: int
+'''
+    profile = replace(config, blank_lines=BlankLineRules(before_class=1, after_class=1))
+    expected = format_source_checked(source, profile)
+    assert expected != source
+
+    result = format_source_checked(source.replace("\n", newline), profile)
+    assert result == expected.replace("\n", newline)
+
+
+def test_docstring_keeps_its_own_line_ending(config):
+    # the rest of the file uses another
+    source = 'x = 1\r\ndef f():\n    """Summary.\n    """\n'
+    expected = 'x = 1\r\ndef f():\n    """\n    Summary.\n    """\n'
+    assert format_source_checked(source, config) == expected

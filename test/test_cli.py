@@ -297,3 +297,31 @@ def test_diff_does_not_split_lines_at_form_feed(project, capsys):
 
     assert main([str(path)]) == 0
     assert " # a\fb\n def f():\n" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize("newline", ["\n", "\r\n", "\r"])
+def test_line_endings_are_preserved(project, newline):
+    path = project / "a.py"
+    before = "# é\f\x85\u2028é\n"
+    after = "    return 'é\x1cé'  # é\u2029é\n"
+
+    def encode(text):
+        return text.replace("\n", newline).encode()
+
+    path.write_bytes(encode(before + UNFORMATTED + after))
+
+    assert main(["--in-place", str(path)]) == 0
+    assert path.read_bytes() == encode(before + FORMATTED + after)
+
+
+def test_mixed_line_endings_are_preserved_outside_docstrings(project):
+    path = project / "a.py"
+    path.write_bytes(
+        b'x = 1\r\ny = 2\n\ndef f():\n    """Summary."""\n    return 1\r\n'
+    )
+
+    assert main(["--in-place", str(path)]) == 0
+    assert path.read_bytes() == (
+        b"x = 1\r\ny = 2\n\ndef f():\n"
+        b'    """\r\n    Summary.\r\n    """\n    return 1\r\n'
+    )

@@ -119,6 +119,8 @@ def format_literal(
 ) -> str:
     """
     Get the replacement text for a docstring literal, including quotes.
+
+    Lines are separated by `\\n`, whichever line endings the literal has.
     """
     lines = _dedent(literal.body)
     if not lines:
@@ -229,7 +231,7 @@ def _dedent(body: str) -> list[str]:
     The first line is handled separately since it sits on the opening-quote line and
     therefore carries no indentation.
     """
-    raw = body.split("\n")
+    raw = body.replace("\r\n", "\n").replace("\r", "\n").split("\n")
     first = raw[0].strip()
     tail = raw[1:]
 
