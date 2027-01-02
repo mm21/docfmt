@@ -1,5 +1,6 @@
 import runpy
 import sys
+from importlib.metadata import version
 from pathlib import Path
 
 import pytest
@@ -280,3 +281,11 @@ def test_run_as_module_exits_with_return_code(project, monkeypatch):
     with pytest.raises(SystemExit) as info:
         runpy.run_module("docfmt.cli", run_name="__main__")
     assert info.value.code == 1
+
+
+def test_version_is_that_of_installed_package(capsys):
+    with pytest.raises(SystemExit) as info:
+        main(["--version"])
+
+    assert info.value.code == 0
+    assert capsys.readouterr().out == f"docfmt {version('docfmt')}\n"

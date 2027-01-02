@@ -14,6 +14,7 @@ import argparse
 import difflib
 import sys
 from dataclasses import replace
+from importlib.metadata import version
 from pathlib import Path
 
 from .config import Config, config_from_table, find_config_file, load_table
@@ -149,7 +150,9 @@ def _build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--blank-after-description", action="store_true", default=None)
     parser.add_argument("--force-reflow", action="store_true", default=None)
     parser.add_argument("--add-summary-period", action="store_true", default=None)
-    parser.add_argument("--version", action="version", version="%(prog)s 0.1.0")
+    parser.add_argument(
+        "--version", action="version", version=f"%(prog)s {version('docfmt')}"
+    )
     parser.add_argument("files", nargs="+", help="files or directories to format")
 
     return parser
