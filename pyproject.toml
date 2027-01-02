@@ -28,6 +28,7 @@ version = "0.3.1"
 docfmt = "docfmt.cli:main"
 
 [project.urls]
+Documentation = "https://mm21.github.io/docfmt/"  # pyprojkit-managed
 homepage = "https://github.com/mm21/docfmt"
 
 [dependency-groups]

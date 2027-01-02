@@ -10,7 +10,12 @@ Reliable docstring formatter: AST-located, surgically spliced, self-verifying
 [![Coverage](./badges/cov.svg?dummy=8484744)]()
 [![Ruff](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/astral-sh/ruff/main/assets/badge/v2.json)](https://github.com/astral-sh/ruff)
 [![Preflight](https://github.com/mm21/docfmt/actions/workflows/pyprojkit-preflight.yml/badge.svg?branch=main)](https://github.com/mm21/docfmt/actions/workflows/pyprojkit-preflight.yml)
-[![Release](https://github.com/mm21/docfmt/actions/workflows/pyprojkit-release.yml/badge.svg)](https://github.com/mm21/docfmt/actions/workflows/pyprojkit-release.yml) <!-- pyprojkit-badges-end -->
+[![Release](https://github.com/mm21/docfmt/actions/workflows/pyprojkit-release.yml/badge.svg)](https://github.com/mm21/docfmt/actions/workflows/pyprojkit-release.yml)
+[![Docs](https://github.com/mm21/docfmt/actions/workflows/pyprojkit-docs.yml/badge.svg)](https://github.com/mm21/docfmt/actions/workflows/pyprojkit-docs.yml) <!-- pyprojkit-badges-end -->
+
+<!-- pyprojkit-documentation-start -->
+View the full documentation here: <https://mm21.github.io/docfmt/>
+<!-- pyprojkit-documentation-end -->
 
 <!-- pyprojkit-toc-start -->
 - [Motivation](#motivation)
@@ -23,6 +28,7 @@ Reliable docstring formatter: AST-located, surgically spliced, self-verifying
 
 ## Motivation
 
+<!-- pyprojkit-include-start file="doc/_motivation.md" -->
 Docstring formatters that rebuild the file from a token stream are prone to a
 particular class of bug: edits computed against one version of the token list get
 applied to another, so behavior depends on how much unrelated code precedes the
@@ -40,7 +46,9 @@ docfmt is built so that cannot happen:
   checked for AST equivalence (nothing changed but docstring contents) and for
   idempotency (`format(format(x)) == format(x)`). A failure leaves the file
   untouched and reports an internal error rather than writing a bad result.
+<!-- pyprojkit-include-end -->
 
+<!-- pyprojkit-include-start file="doc/guide/behavior.md" level=2 -->
 ## Behavior
 
 docfmt normalizes docstring *layout* and never mutates author text. Adding a
@@ -88,7 +96,9 @@ package: str
 Import name of the package.
 """
 ```
+<!-- pyprojkit-include-end -->
 
+<!-- pyprojkit-include-start file="doc/guide/usage.md" level=2 -->
 ## Usage
 
 ```
@@ -140,11 +150,14 @@ after-class = 1
 after-function = "preserve"
 after-attribute = 1
 ```
+<!-- pyprojkit-include-end -->
 
+<!-- pyprojkit-include-start file="doc/guide/exit-codes.md" level=2 -->
 ## Exit codes
 
 | Code | Meaning |
 | --- | --- |
 | 0 | Nothing to do, or changes written in in-place mode |
 | 1 | Check mode: files would change |
-| 2 | Error; no file was modified |
+| 2 | Error; files with errors were not modified, but others may have been |
+<!-- pyprojkit-include-end -->
