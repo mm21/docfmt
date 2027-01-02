@@ -1,5 +1,6 @@
 import runpy
 import sys
+from codecs import BOM_UTF8
 from importlib.metadata import version
 from pathlib import Path
 
@@ -263,7 +264,7 @@ def test_write_failure_returns_error(project, monkeypatch, capsys):
     def failing(self, *args, **kwargs):
         raise PermissionError("read-only")
 
-    monkeypatch.setattr(Path, "write_text", failing)
+    monkeypatch.setattr(Path, "write_bytes", failing)
 
     assert main(["--in-place", str(path)]) == 2
     assert f"Error: {path}: read-only" in capsys.readouterr().err
@@ -325,3 +326,101 @@ def test_mixed_line_endings_are_preserved_outside_docstrings(project):
         b"x = 1\r\ny = 2\n\ndef f():\n"
         b'    """\r\n    Summary.\r\n    """\n    return 1\r\n'
     )
+
+
+@pytest.mark.parametrize("newline", ["\n", "\r\n"])
+@pytest.mark.parametrize(
+    ("source", "expected"),
+    [
+        ('"""é."""\n', '"""\né.\n"""\n'),
+        # code before the docstring on the first line
+        ('é = 1; """é."""\n' + UNFORMATTED, 'é = 1; """é."""\n' + FORMATTED),
+        ("# coding: utf-8\n" + UNFORMATTED, "# coding: utf-8\n" + FORMATTED),
+    ],
+    ids=["docstring", "code", "declaration"],
+)
+def test_byte_order_mark_is_kept(project, source, expected, newline):
+    path = project / "a.py"
+
+    def encode(text):
+        return BOM_UTF8 + text.replace("\n", newline).encode()
+
+    path.write_bytes(encode(source))
+
+    assert main(["--in-place", str(path)]) == 0
+    assert path.read_bytes() == encode(expected)
+    assert main(["--check", str(path)]) == 0
+
+
+def test_byte_order_mark_is_not_in_diff(project, capsys):
+    path = project / "a.py"
+    path.write_bytes(BOM_UTF8 + UNFORMATTED.encode())
+
+    assert main([str(path)]) == 0
+    out = capsys.readouterr().out
+    assert " def f():\n" in out
+    assert "\ufeff" not in out
+
+
+@pytest.mark.parametrize(
+    ("declaration", "encoding"),
+    [
+        ("# -*- coding: latin-1 -*-", "latin-1"),
+        ("#!/usr/bin/env python\n# vim: set fileencoding=cp1252 :", "cp1252"),
+    ],
+)
+@pytest.mark.parametrize("newline", ["\n", "\r\n", "\r"])
+def test_declared_encoding_is_kept(project, declaration, encoding, newline):
+    path = project / "a.py"
+
+    def encode(text):
+        text = f"{declaration}\nx = 'é'; y = 1\n{text}"
+        return text.replace("Summary", "Résumé").replace("\n", newline).encode(encoding)
+
+    path.write_bytes(encode(UNFORMATTED))
+
+    assert main(["--in-place", str(path)]) == 0
+    assert path.read_bytes() == encode(FORMATTED)
+
+
+def test_declaration_outside_first_two_lines_is_ignored(project):
+    path = project / "a.py"
+    source = "x = 'é'\r\r# coding: latin-1\r"
+    path.write_bytes((source + UNFORMATTED.replace("\n", "\r")).encode())
+
+    assert main(["--in-place", str(path)]) == 0
+    assert path.read_bytes() == (source + FORMATTED.replace("\n", "\r")).encode()
+
+
+@pytest.mark.parametrize(
+    "header",
+    [
+        pytest.param(b"# \xe9\n", id="invalid-utf-8"),
+        pytest.param(b"x = 1\ny = 2\n# \xe9\n", id="invalid-utf-8-later"),
+        pytest.param(b"# coding: ascii\n# \xe9\n", id="invalid-for-declared"),
+        pytest.param(b"# coding: nope\n", id="unknown"),
+        pytest.param(b"# coding: rot13\n", id="not-a-text-encoding"),
+        pytest.param(BOM_UTF8 + b"# coding: latin-1\n", id="conflicting-mark"),
+        # "+AGE-" decodes to "a", which encodes to just "a"
+        pytest.param(b"# coding: utf-7\n# +AGE-\n", id="not-reversible"),
+    ],
+)
+@pytest.mark.parametrize("mode", ["--in-place", "--check", "--diff"])
+def test_undecodable_file_is_reported_and_others_continue(
+    project, capsys, header, mode
+):
+    bad = project / "bad.py"
+    bad.write_bytes(header + UNFORMATTED.encode())
+    good = project / "good.py"
+    good.write_text(UNFORMATTED)
+
+    assert main([mode, str(bad), str(good)]) == 2
+    assert bad.read_bytes() == header + UNFORMATTED.encode()
+    assert good.read_text() == (FORMATTED if mode == "--in-place" else UNFORMATTED)
+
+    captured = capsys.readouterr()
+    assert f"Error: {bad}: Cannot decode file: " in captured.err
+    if mode == "--check":
+        assert str(good) in captured.err
+    if mode == "--diff":
+        assert str(good) in captured.out

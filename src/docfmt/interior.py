@@ -15,6 +15,7 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass
 from enum import StrEnum, auto
+from string import whitespace
 
 from .config import Config
 from .discovery import DocstringKind, StringLiteral
@@ -144,7 +145,7 @@ def format_literal(
         if block.kind is BlockKind.BLANK:
             body_lines.extend("" for _ in block.lines)
         elif block.kind is BlockKind.VERBATIM:
-            body_lines.extend(line.rstrip() for line in block.lines)
+            body_lines.extend(line.rstrip(whitespace) for line in block.lines)
         else:
             body_lines.extend(
                 _reflow(
@@ -181,7 +182,7 @@ def format_literal(
 
 
 def _is_blank(line: str) -> bool:
-    return not line.strip()
+    return not line.strip(whitespace)
 
 
 def _is_special(line: str) -> bool:
@@ -232,13 +233,17 @@ def _dedent(body: str) -> list[str]:
     therefore carries no indentation.
     """
     raw = body.replace("\r\n", "\n").replace("\r", "\n").split("\n")
-    first = raw[0].strip()
+    first = raw[0].strip(whitespace)
     tail = raw[1:]
 
-    indents = [len(line) - len(line.lstrip()) for line in tail if line.strip()]
+    indents = [
+        len(line) - len(line.lstrip(whitespace))
+        for line in tail
+        if line.strip(whitespace)
+    ]
     common = min(indents) if indents else 0
 
-    dedented = [line[common:] if line.strip() else "" for line in tail]
+    dedented = [line[common:] if line.strip(whitespace) else "" for line in tail]
     lines = ([first] if first else []) + dedented
 
     while lines and _is_blank(lines[0]):
@@ -255,7 +260,7 @@ def _fits(lines: list[str], width: int, indent_len: int) -> bool:
     """
     if width <= 0:
         return True
-    return all(indent_len + len(line.rstrip()) <= width for line in lines)
+    return all(indent_len + len(line.rstrip(whitespace)) <= width for line in lines)
 
 
 def _reflow(lines: list[str], width: int, indent_len: int, force: bool) -> list[str]:
@@ -267,9 +272,9 @@ def _reflow(lines: list[str], width: int, indent_len: int, force: bool) -> list[
     `force_reflow` opts into unconditional reflow.
     """
     if not force and _fits(lines, width, indent_len):
-        return [line.rstrip() for line in lines]
+        return [line.rstrip(whitespace) for line in lines]
 
-    text = " ".join(line.strip() for line in lines).strip()
+    text = " ".join(line.strip(whitespace) for line in lines).strip(whitespace)
     return wrap_paragraph(text, width, indent_len)
 
 
@@ -289,7 +294,7 @@ def _add_period(text: str) -> str:
     """
     Append a period unless the text already ends in terminal punctuation.
     """
-    if not text or text[-1] in ".!?:,;":
+    if text.rstrip()[-1:] in ".!?:,;":
         return text
     return text + "."
 
@@ -301,12 +306,12 @@ def _summary_lines(lines: list[str], indent: str, config: Config) -> list[str]:
     width = config.line_length
 
     if config.force_reflow or not _fits(lines, width, len(indent)):
-        text = " ".join(line.strip() for line in lines).strip()
+        text = " ".join(line.strip(whitespace) for line in lines).strip(whitespace)
         if config.add_summary_period:
             text = _add_period(text)
         return wrap_paragraph(text, width, len(indent))
 
-    out = [line.rstrip() for line in lines]
+    out = [line.rstrip(whitespace) for line in lines]
     if out and config.add_summary_period:
         out[-1] = _add_period(out[-1])
     return out

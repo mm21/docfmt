@@ -5,7 +5,7 @@ Exit codes:
 
 - `0`: nothing to do, or changes were written in in-place mode
 - `1`: check mode found files which would change
-- `2`: an error occurred; no file was modified
+- `2`: an error occurred; files with errors were not modified, but others may have been
 """
 
 from __future__ import annotations
@@ -13,6 +13,7 @@ from __future__ import annotations
 import argparse
 import difflib
 import sys
+import tokenize
 from dataclasses import replace
 from importlib.metadata import version
 from pathlib import Path
@@ -56,10 +57,8 @@ def main(argv: list[str] | None = None) -> int:
 
     for path in paths:
         try:
-            # keep line endings as they are, here and when writing
-            with path.open(encoding="utf-8", newline="") as handle:
-                source = handle.read()
-        except OSError as exc:
+            source, encoding = _read_source(path)
+        except (OSError, ParseError) as exc:
             print(f"Error: {path}: {exc}", file=sys.stderr)
             errored = True
             continue
@@ -94,7 +93,7 @@ def main(argv: list[str] | None = None) -> int:
 
         if config.in_place:
             try:
-                path.write_text(result, encoding="utf-8", newline="")
+                path.write_bytes(result.encode(encoding))
             except OSError as exc:
                 print(f"Error: {path}: {exc}", file=sys.stderr)
                 errored = True
@@ -106,6 +105,34 @@ def main(argv: list[str] | None = None) -> int:
     if config.check and changed:
         return _EXIT_WOULD_CHANGE
     return _EXIT_OK
+
+
+def _read_source(path: Path) -> tuple[str, str]:
+    """
+    Get the text of a file and the encoding with which to write it back.
+
+    The encoding is determined as Python does: from a byte order mark or a declaration
+    such as `# coding: latin-1`, else UTF-8. Line endings are kept as they are. A byte
+    order mark isn't part of the text, but is restored by the encoding.
+
+    Raises `ParseError` if the file can't be decoded, or if encoding it again wouldn't
+    restore its exact content.
+    """
+    data = path.read_bytes()
+
+    try:
+        # split here rather than by reading lines, which doesn't split at `\r`
+        lines = iter(data.splitlines(keepends=True))
+        encoding, _ = tokenize.detect_encoding(lambda: next(lines))
+        source = data.decode(encoding)
+        reversible = source.encode(encoding) == data
+    except (SyntaxError, LookupError, UnicodeError) as exc:
+        raise ParseError(f"Cannot decode file: {exc}") from exc
+
+    if not reversible:
+        raise ParseError(f"Cannot decode file: {encoding} isn't reversible")
+
+    return source, encoding
 
 
 def _build_parser() -> argparse.ArgumentParser:
