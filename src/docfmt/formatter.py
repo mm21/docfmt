@@ -82,13 +82,21 @@ def format_source_checked(source: str, config: Config) -> str:
     return result
 
 
+def _is_blank(line: str) -> bool:
+    """
+    Whether a source line can be removed as blank; one with a form feed is kept, as it's
+    used to separate pages.
+    """
+    return not line.strip(" \t\r\n")
+
+
 def _blank_run_after(index: LineIndex, lineno: int) -> tuple[int, int]:
     """
     Get the (start_lineno, count) of the blank-line run following a line.
     """
     start = lineno + 1
     count = 0
-    while start + count <= index.line_count and not index.line(start + count).strip():
+    while start + count <= index.line_count and _is_blank(index.line(start + count)):
         count += 1
     return start, count
 
@@ -98,7 +106,7 @@ def _blank_run_before(index: LineIndex, lineno: int) -> tuple[int, int]:
     Get the (start_lineno, count) of the blank-line run preceding a line.
     """
     count = 0
-    while lineno - count - 1 >= 1 and not index.line(lineno - count - 1).strip():
+    while lineno - count - 1 >= 1 and _is_blank(index.line(lineno - count - 1)):
         count += 1
     return lineno - count, count
 

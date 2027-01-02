@@ -28,6 +28,7 @@ from .errors import (
 from .splice import (
     Edit,
     apply_edits,
+    split_lines,
     LineIndex,
 )
 from .config import (
@@ -76,6 +77,7 @@ __all__ = [
     "InternalError",
     "Edit",
     "apply_edits",
+    "split_lines",
     "LineIndex",
     "DEFAULT_LINE_LENGTH",
     "PRESERVE",

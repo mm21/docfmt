@@ -20,6 +20,7 @@ from pathlib import Path
 from .config import Config, config_from_table, find_config_file, load_table
 from .errors import DocfmtError, InternalError, ParseError
 from .formatter import format_source_checked
+from .splice import split_lines
 
 __all__ = [
     "main",
@@ -82,8 +83,8 @@ def main(argv: list[str] | None = None) -> int:
 
         if config.diff or not (config.in_place or config.check):
             diff = difflib.unified_diff(
-                source.splitlines(keepends=True),
-                result.splitlines(keepends=True),
+                split_lines(source),
+                split_lines(result),
                 fromfile=str(path),
                 tofile=str(path),
             )

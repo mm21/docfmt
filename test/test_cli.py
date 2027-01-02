@@ -289,3 +289,11 @@ def test_version_is_that_of_installed_package(capsys):
 
     assert info.value.code == 0
     assert capsys.readouterr().out == f"docfmt {version('docfmt')}\n"
+
+
+def test_diff_does_not_split_lines_at_form_feed(project, capsys):
+    path = project / "a.py"
+    path.write_text(f"# a\fb\n{UNFORMATTED}")
+
+    assert main([str(path)]) == 0
+    assert " # a\fb\n def f():\n" in capsys.readouterr().out
