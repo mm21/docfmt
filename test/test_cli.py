@@ -1,5 +1,6 @@
 import runpy
 import sys
+from codecs import BOM_UTF8
 from importlib.metadata import version
 from pathlib import Path
 
@@ -263,7 +264,7 @@ def test_write_failure_returns_error(project, monkeypatch, capsys):
     def failing(self, *args, **kwargs):
         raise PermissionError("read-only")
 
-    monkeypatch.setattr(Path, "write_text", failing)
+    monkeypatch.setattr(Path, "write_bytes", failing)
 
     assert main(["--in-place", str(path)]) == 2
     assert f"Error: {path}: read-only" in capsys.readouterr().err
@@ -325,3 +326,37 @@ def test_mixed_line_endings_are_preserved_outside_docstrings(project):
         b"x = 1\r\ny = 2\n\ndef f():\n"
         b'    """\r\n    Summary.\r\n    """\n    return 1\r\n'
     )
+
+
+@pytest.mark.parametrize("newline", ["\n", "\r\n"])
+@pytest.mark.parametrize(
+    ("source", "expected"),
+    [
+        ('"""é."""\n', '"""\né.\n"""\n'),
+        # code before the docstring on the first line
+        ('é = 1; """é."""\n' + UNFORMATTED, 'é = 1; """é."""\n' + FORMATTED),
+        ("# coding: utf-8\n" + UNFORMATTED, "# coding: utf-8\n" + FORMATTED),
+    ],
+    ids=["docstring", "code", "declaration"],
+)
+def test_byte_order_mark_is_kept(project, source, expected, newline):
+    path = project / "a.py"
+
+    def encode(text):
+        return BOM_UTF8 + text.replace("\n", newline).encode()
+
+    path.write_bytes(encode(source))
+
+    assert main(["--in-place", str(path)]) == 0
+    assert path.read_bytes() == encode(expected)
+    assert main(["--check", str(path)]) == 0
+
+
+def test_byte_order_mark_is_not_in_diff(project, capsys):
+    path = project / "a.py"
+    path.write_bytes(BOM_UTF8 + UNFORMATTED.encode())
+
+    assert main([str(path)]) == 0
+    out = capsys.readouterr().out
+    assert " def f():\n" in out
+    assert "\ufeff" not in out

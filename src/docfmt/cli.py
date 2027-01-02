@@ -13,6 +13,7 @@ from __future__ import annotations
 import argparse
 import difflib
 import sys
+from codecs import BOM_UTF8
 from dataclasses import replace
 from importlib.metadata import version
 from pathlib import Path
@@ -56,9 +57,7 @@ def main(argv: list[str] | None = None) -> int:
 
     for path in paths:
         try:
-            # keep line endings as they are, here and when writing
-            with path.open(encoding="utf-8", newline="") as handle:
-                source = handle.read()
+            source, encoding = _read_source(path)
         except OSError as exc:
             print(f"Error: {path}: {exc}", file=sys.stderr)
             errored = True
@@ -94,7 +93,7 @@ def main(argv: list[str] | None = None) -> int:
 
         if config.in_place:
             try:
-                path.write_text(result, encoding="utf-8", newline="")
+                path.write_bytes(result.encode(encoding))
             except OSError as exc:
                 print(f"Error: {path}: {exc}", file=sys.stderr)
                 errored = True
@@ -106,6 +105,18 @@ def main(argv: list[str] | None = None) -> int:
     if config.check and changed:
         return _EXIT_WOULD_CHANGE
     return _EXIT_OK
+
+
+def _read_source(path: Path) -> tuple[str, str]:
+    """
+    Get the text of a file and the encoding with which to write it back.
+
+    Line endings are kept as they are. A byte order mark isn't part of the text, but is
+    restored by the encoding.
+    """
+    data = path.read_bytes()
+    encoding = "utf-8-sig" if data.startswith(BOM_UTF8) else "utf-8"
+    return data.decode(encoding), encoding
 
 
 def _build_parser() -> argparse.ArgumentParser:
