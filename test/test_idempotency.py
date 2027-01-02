@@ -17,21 +17,21 @@ TESTS = sorted(Path(__file__).parent.glob("test_*.py"))
 ALL_FILES = CORPUS + SOURCES + TESTS
 
 PROFILES: dict[str, dict[str, Any]] = {
-    "known-good": dict(summary_on_own_line=True),
+    "known-good": {"summary_on_own_line": True},
     "defaults": {},
-    "aggressive": dict(
-        force_reflow=True,
-        add_summary_period=True,
-        blank_after_description=True,
-    ),
-    "normalizing": dict(
-        summary_on_own_line=True,
-        blank_lines=BlankLineRules(
+    "aggressive": {
+        "force_reflow": True,
+        "add_summary_period": True,
+        "blank_after_description": True,
+    },
+    "normalizing": {
+        "summary_on_own_line": True,
+        "blank_lines": BlankLineRules(
             after_attribute=1,
             after_class=1,
             after_module=1,
         ),
-    ),
+    },
 }
 
 
@@ -56,9 +56,9 @@ def test_idempotent(path: Path, profile: Config):
 def test_ast_equivalent(path: Path, profile: Config):
     source = path.read_text(encoding="utf-8")
     result = format_source(source, profile)
-    assert assert_ast_equivalent(
-        source, result
-    ), f"formatting {path.name} changed the AST beyond docstrings"
+    assert assert_ast_equivalent(source, result), (
+        f"formatting {path.name} changed the AST beyond docstrings"
+    )
 
 
 @pytest.mark.parametrize("path", CORPUS, ids=ids(CORPUS))
@@ -81,9 +81,9 @@ def test_position_independence_over_corpus(path: Path, config: Config):
     )
     shifted = format_source(prefix + "\n\n" + source, config)
 
-    assert shifted.endswith(
-        formatted
-    ), f"formatting {path.name} depended on preceding code"
+    assert shifted.endswith(formatted), (
+        f"formatting {path.name} depended on preceding code"
+    )
 
 
 def test_wrap_width_extremes_are_idempotent():

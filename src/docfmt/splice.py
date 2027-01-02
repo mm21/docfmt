@@ -9,8 +9,8 @@ regeneration, so no edit can perturb an unrelated region.
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from dataclasses import dataclass
-from typing import Sequence
 
 __all__ = [
     "Edit",
