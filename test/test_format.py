@@ -1,6 +1,13 @@
 from dataclasses import replace
 
-from docfmt import Config, format_source
+import pytest
+
+from docfmt import BlankLineRules, Config, format_source, format_source_checked
+
+NON_BREAKS = ["\f", "\v", "\x1c", "\x1d", "\x1e", "\x85", "\u2028", "\u2029"]
+"""
+Characters which `str.splitlines()` considers line breaks, unlike Python's parser.
+"""
 
 
 def test_known_good_profile_is_stable_on_corpus_style(config):
@@ -282,3 +289,94 @@ def test_indented_code_is_verbatim(config):
     """
 '''
     assert format_source(source, replace(config, force_reflow=True)) == source
+
+
+@pytest.mark.parametrize("char", NON_BREAKS, ids=ascii)
+def test_docstring_after_unusual_character_is_formatted(config, char):
+    before = f"# é{char}é\nx = 'é{char}é'\n"
+    source = f'''{before}
+
+def f():
+    """Summary."""
+    return "é{char}é"  # é{char}é
+'''
+    expected = f'''{before}
+
+def f():
+    """
+    Summary.
+    """
+    return "é{char}é"  # é{char}é
+'''
+    assert format_source_checked(source, config) == expected
+
+
+def test_form_feed_line_is_kept(config):
+    source = '''"""Module."""
+\f
+class Thing:
+\f
+    """Class."""
+\f
+    a: int
+'''
+    expected = '''"""
+Module.
+"""
+\f
+class Thing:
+\f
+    """
+    Class.
+    """
+\f
+    a: int
+'''
+    rules = BlankLineRules(before_class=0, after_class=1, after_module=2)
+    for blank_lines in (config.blank_lines, rules):
+        profile = replace(config, blank_lines=blank_lines)
+        assert format_source_checked(source, profile) == expected
+
+
+def test_form_feed_before_docstring_is_not_repeated(config):
+    source = '''def f():
+\f    """Summary."""
+'''
+    expected = '''def f():
+\f    """
+    Summary.
+    """
+'''
+    assert format_source_checked(source, config) == expected
+
+
+@pytest.mark.parametrize("newline", ["\r\n", "\r"])
+def test_result_is_the_same_for_any_line_ending(config, newline):
+    source = '''class Thing:
+    """Summary of é.
+
+      - one
+      - two
+
+    ```
+    code
+
+    ```
+    """
+
+
+    a: int
+'''
+    profile = replace(config, blank_lines=BlankLineRules(before_class=1, after_class=1))
+    expected = format_source_checked(source, profile)
+    assert expected != source
+
+    result = format_source_checked(source.replace("\n", newline), profile)
+    assert result == expected.replace("\n", newline)
+
+
+def test_docstring_keeps_its_own_line_ending(config):
+    # the rest of the file uses another
+    source = 'x = 1\r\ndef f():\n    """Summary.\n    """\n'
+    expected = 'x = 1\r\ndef f():\n    """\n    Summary.\n    """\n'
+    assert format_source_checked(source, config) == expected

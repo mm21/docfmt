@@ -95,7 +95,7 @@ class DocstringSite:
 
     indent: str
     """
-    Leading whitespace of the line the literal starts on.
+    Indentation of the line the literal starts on.
     """
 
     stmt_lineno: int
@@ -245,7 +245,9 @@ def discover(tree: ast.AST, source: str, index: LineIndex) -> list[DocstringSite
                     literal=literal,
                     start=start,
                     end=end,
-                    indent=leading,
+                    # a form feed resets indentation, so what precedes it isn't part
+                    # of it and must not be repeated on each line
+                    indent=leading.rpartition("\f")[2],
                     stmt_lineno=stmt.lineno,
                     stmt_end_lineno=stmt.end_lineno or stmt.lineno,
                     next_lineno=following.lineno if following else None,

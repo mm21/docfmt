@@ -14,11 +14,13 @@ import argparse
 import difflib
 import sys
 from dataclasses import replace
+from importlib.metadata import version
 from pathlib import Path
 
 from .config import Config, config_from_table, find_config_file, load_table
 from .errors import DocfmtError, InternalError, ParseError
 from .formatter import format_source_checked
+from .splice import split_lines
 
 __all__ = [
     "main",
@@ -54,7 +56,9 @@ def main(argv: list[str] | None = None) -> int:
 
     for path in paths:
         try:
-            source = path.read_text(encoding="utf-8")
+            # keep line endings as they are, here and when writing
+            with path.open(encoding="utf-8", newline="") as handle:
+                source = handle.read()
         except OSError as exc:
             print(f"Error: {path}: {exc}", file=sys.stderr)
             errored = True
@@ -81,8 +85,8 @@ def main(argv: list[str] | None = None) -> int:
 
         if config.diff or not (config.in_place or config.check):
             diff = difflib.unified_diff(
-                source.splitlines(keepends=True),
-                result.splitlines(keepends=True),
+                split_lines(source),
+                split_lines(result),
                 fromfile=str(path),
                 tofile=str(path),
             )
@@ -90,7 +94,7 @@ def main(argv: list[str] | None = None) -> int:
 
         if config.in_place:
             try:
-                path.write_text(result, encoding="utf-8")
+                path.write_text(result, encoding="utf-8", newline="")
             except OSError as exc:
                 print(f"Error: {path}: {exc}", file=sys.stderr)
                 errored = True
@@ -149,7 +153,9 @@ def _build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--blank-after-description", action="store_true", default=None)
     parser.add_argument("--force-reflow", action="store_true", default=None)
     parser.add_argument("--add-summary-period", action="store_true", default=None)
-    parser.add_argument("--version", action="version", version="%(prog)s 0.1.0")
+    parser.add_argument(
+        "--version", action="version", version=f"%(prog)s {version('docfmt')}"
+    )
     parser.add_argument("files", nargs="+", help="files or directories to format")
 
     return parser

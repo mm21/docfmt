@@ -1,6 +1,13 @@
+import ast
+
 import pytest
 
-from docfmt import Edit, LineIndex, apply_edits
+from docfmt import Edit, LineIndex, apply_edits, split_lines
+
+NON_BREAKS = ["\f", "\v", "\x1c", "\x1d", "\x1e", "\x85", "\u2028", "\u2029"]
+"""
+Characters which `str.splitlines()` considers line breaks, unlike Python's parser.
+"""
 
 
 def test_apply_edits_single():
@@ -70,3 +77,31 @@ def test_line_index_clamps_past_last_line():
     assert index.line_start(3) == len(source)
     assert index.line_end(3) == len(source)
     assert index.line(3) == ""
+
+
+@pytest.mark.parametrize("newline", ["\n", "\r\n", "\r"])
+def test_split_lines_at_python_line_breaks(newline):
+    lines = [f"a{newline}", newline, "b"]
+    assert split_lines("".join(lines)) == lines
+
+
+@pytest.mark.parametrize("char", NON_BREAKS, ids=ascii)
+def test_split_lines_ignores_other_line_breaks(char):
+    # str.splitlines() splits at these, but Python's own parser doesn't
+    source = f"# a{char}b\nx = 1\n"
+    assert split_lines(source) == [f"# a{char}b\n", "x = 1\n"]
+
+
+@pytest.mark.parametrize("newline", ["\n", "\r\n", "\r"])
+@pytest.mark.parametrize("char", NON_BREAKS, ids=ascii)
+def test_line_index_matches_ast_positions(char, newline):
+    source = newline.join([f"# a{char}b", f'x = "é{char}", name', ""])
+    index = LineIndex(source)
+
+    assign = ast.parse(source).body[0]
+    assert isinstance(assign, ast.Assign)
+    assert isinstance(assign.value, ast.Tuple)
+    name = assign.value.elts[1]
+
+    assert index.line_count == 2
+    assert index.offset(name.lineno, name.col_offset) == source.index("name")

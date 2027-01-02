@@ -11,10 +11,12 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 from dataclasses import dataclass
+from io import StringIO
 
 __all__ = [
     "Edit",
     "apply_edits",
+    "split_lines",
     "LineIndex",
 ]
 
@@ -57,6 +59,16 @@ def apply_edits(source: str, edits: Sequence[Edit]) -> str:
     return result
 
 
+def split_lines(source: str) -> list[str]:
+    r"""
+    Split source into lines as Python's parser does, keeping line endings.
+
+    Only `\n`, `\r\n`, and `\r` end a line. `str.splitlines` also splits at others, such
+    as form feeds, so its line numbers don't match those reported by `ast`.
+    """
+    return StringIO(source, newline="").readlines()
+
+
 class LineIndex:
     """
     Maps `ast` positions to character offsets in the source.
@@ -67,7 +79,7 @@ class LineIndex:
 
     def __init__(self, source: str):
         self._source = source
-        self._lines = source.splitlines(keepends=True)
+        self._lines = split_lines(source)
 
         starts: list[int] = []
         offset = 0
